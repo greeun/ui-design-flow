@@ -1,7 +1,7 @@
 ---
 name: ui-design-flow
-description: Activate the four-stage UI design skill set for the current project only - plan (ui-ux-pro-max, 21st), first build (taste-skill, hallmark or astryx), detail and motion (emil-design-eng, hairline), review and correction (impeccable / unslop). Links the vault skills and enables the plugins at project scope, leaving global settings off. Use when the user asks to turn on, set up or check these design skills in a project. Triggers - "디자인 스킬 활성화", "디자인 스킬 켜줘", "UI 스킬 세팅", "디자인 플로우 활성화", "디자인 스킬 상태 확인", "activate design skills", "set up the design flow", "/ui-design-flow".
-version: 1.1.0
+description: Activate the four-stage UI design skill set for the current project only - plan (ui-ux-pro-max, 21st), first build (taste-skill, hallmark or astryx), detail and motion (emil-design-eng, hairline), review and correction (impeccable / unslop). Links the vault skills, enables the plugins at project scope and registers the 21st MCP server for the project, leaving global settings off. Use when the user asks to turn on, set up or check these design skills in a project. Triggers - "디자인 스킬 활성화", "디자인 스킬 켜줘", "UI 스킬 세팅", "디자인 플로우 활성화", "디자인 스킬 상태 확인", "activate design skills", "set up the design flow", "/ui-design-flow".
+version: 1.2.0
 ---
 
 # ui-design-flow
@@ -37,7 +37,8 @@ The script uses `axt`, is safe to run again, and reads the result back before re
 
 - Links the vault skills into `.claude/skills/` and records them in `.axt-profile.json`.
 - Sets the two plugins to `true` in `.claude/settings.json`. Other keys are kept.
-- Warns when the 21st MCP server is not registered or the `astryx` CLI is missing. It installs neither. The 21st MCP also needs a one-time login per machine (`/mcp` → `21st` → Authenticate), which the script cannot check.
+- Registers the 21st MCP server with `claude mcp add --scope local`, unless the project already has it. The entry is stored in `~/.claude.json` under this project only. Login (`/mcp` → `21st` → Authenticate) is done by the user and cannot be checked by the script.
+- Warns when the `astryx` CLI is missing. It does not install it.
 - Writes to the main checkout even when started in a git worktree, because files in a worktree disappear with it. A session started inside a worktree does not read the main checkout's plugin settings, so the plugins are also enabled in that worktree when its `.claude/` is ignored by git.
 
 ## After running
@@ -61,4 +62,5 @@ Run in the main checkout, only when asked:
 ```bash
 for s in ui-ux-pro-max taste-skill unslop 21st hallmark astryx hairline-create hairline-adopt; do axt project remove skill "$s"; done
 for p in emil@emilkowalski impeccable@impeccable; do axt plugin disable --scope project "$p"; done
+claude mcp remove --scope local 21st
 ```

@@ -80,22 +80,30 @@ def ignored(root, rel):
     return run("git", "check-ignore", "-q", rel, cwd=root).returncode == 0
 
 
-def tool_warnings(root):
-    """Things the linked skills call that activation itself does not install."""
-    out = []
+def mcp_registered(root):
+    """Is the 21st MCP server registered for this project (local, project or user scope)?"""
     conf = load(Path.home() / ".claude.json")
     scopes = [conf, conf.get("projects", {}).get(str(root), {}), load(root / ".mcp.json")]
-    if not any("21st" in (s.get("mcpServers") or {}) for s in scopes):
-        out.append("21st MCP 미등록. 이 프로젝트에만 등록하려면 프로젝트 폴더에서: "
-                   f"claude mcp add --transport http --scope local 21st {MCP_21ST}")
-    if not shutil.which("astryx"):
-        out.append("astryx CLI 없음. astryx 스킬을 쓰려면: npm i -g @astryxdesign/cli")
-    return out
+    return any("21st" in (s.get("mcpServers") or {}) for s in scopes)
+
+
+def register_mcp(root):
+    r = run("claude", "mcp", "add", "--transport", "http", "--scope", "local", "21st", MCP_21ST, cwd=root)
+    if r.returncode:
+        fail(f"21st MCP 등록 실패: {(r.stderr or r.stdout).strip()}")
+
+
+def tool_warnings():
+    """Things the linked skills call that activation itself does not install."""
+    if shutil.which("astryx"):
+        return []
+    return ["astryx CLI 없음. astryx 스킬을 쓰려면: npm i -g @astryxdesign/cli"]
 
 
 def preflight():
-    if not shutil.which("axt"):
-        fail("axt 명령을 찾을 수 없음")
+    for tool in ("axt", "claude"):
+        if not shutil.which(tool):
+            fail(f"{tool} 명령을 찾을 수 없음")
     vault = Path.home() / ".axt/vault/skills"
     listed = {l.split()[0] for l in run("axt", "vault", "list").stdout.splitlines()
               if len(l.split()) > 1 and l.split()[1] == "skill"}
@@ -139,6 +147,9 @@ def report(main, worktree):
         good = (path / "SKILL.md").is_file()
         ok &= good
         print(f"  {'✓' if good else '✗'} 스킬     {name}")
+    good = mcp_registered(main)
+    ok &= good
+    print(f"  {'✓' if good else '✗'} MCP      21st")
     for root in filter(None, (main, worktree)):
         if root == worktree:
             print(f"워크트리: {worktree}")
@@ -167,7 +178,7 @@ def main():
 
     if args.check:
         ok = report(root, worktree)
-        for w in tool_warnings(root):
+        for w in tool_warnings():
             print(f"! {w}")
         sys.exit(0 if ok else 1)
 
@@ -190,6 +201,9 @@ def main():
     if not had_backup:  # axt leaves one behind; keep only a backup that predates this run
         backup.unlink(missing_ok=True)
     enable_plugins(root)
+    if not mcp_registered(root):
+        register_mcp(root)
+        warnings.append("21st MCP를 이 프로젝트에 등록함. 로그인한 적이 없으면 세션에서 /mcp → 21st → Authenticate")
     if worktree:
         if ignored(worktree, ".claude/settings.json"):
             enable_plugins(worktree)
@@ -203,7 +217,7 @@ def main():
             warnings.append("git에서 제외되지 않은 파일 (링크는 이 장비의 절대 경로이므로 커밋 주의): "
                             + ", ".join(exposed))
 
-    warnings += tool_warnings(root)
+    warnings += tool_warnings()
 
     ok = report(root, worktree)
     for w in warnings:
