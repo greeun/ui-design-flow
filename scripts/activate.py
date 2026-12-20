@@ -17,6 +17,11 @@ SKILLS = {  # name -> `git clone` arguments for the vault when missing
     "hairline-create": "https://github.com/lucasmarkes/hairline.git",
     "hairline-adopt": "https://github.com/lucasmarkes/hairline.git",
 }
+# Skills too deep in their repository for axt to find; they need a link at the vault root.
+DEEP = {
+    "21st": "21st-claude-code-plugin/plugins/21st/skills/21st",
+    "astryx": "astryx-repo/plugins/astryx/skills/astryx",
+}
 PLUGINS = {  # id -> marketplace repository
     "emil@emilkowalski": "emilkowalski/skills",
     "impeccable@impeccable": "pbakaus/impeccable",
@@ -99,8 +104,14 @@ def preflight():
     for name, source in SKILLS.items():
         if name not in listed:
             missing.setdefault(source, []).append(name)
-    problems = [f"볼트에 없음: {', '.join(names)}\n    git -C {vault} clone {source}"
-                for source, names in missing.items()]
+    problems = []
+    for source, names in missing.items():
+        steps = [f"git -C {vault} clone {source}"]
+        deep = [n for n in names if n in DEEP]
+        if deep and (vault / DEEP[deep[0]]).is_dir():
+            steps = []  # already cloned, only the link is missing
+        steps += [f"ln -s {vault / DEEP[n]} {vault / n}" for n in deep]
+        problems.append(f"볼트에 없음: {', '.join(names)}\n    " + " && ".join(steps))
     problems += [f"플러그인 미설치: {p}\n    claude plugin marketplace add {repo} && claude plugin install {p}"
                  f" && claude plugin disable --scope user {p}"
                  for p, repo in PLUGINS.items() if p not in installed]
