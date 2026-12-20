@@ -7,18 +7,24 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKILLS = {  # name -> repository to clone into the vault when missing
+SKILLS = {  # name -> `git clone` arguments for the vault when missing
     "ui-ux-pro-max": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git",
     "taste-skill": "https://github.com/Leonxlnx/taste-skill.git",
     "unslop": "https://github.com/heydamir/unslop.git",
+    "21st": "https://github.com/21st-dev/claude-code-plugin.git 21st-claude-code-plugin",
+    "hallmark": "https://github.com/Nutlope/hallmark.git",
+    "astryx": "https://github.com/meta/astryx.git astryx-repo",
+    "hairline-create": "https://github.com/lucasmarkes/hairline.git",
+    "hairline-adopt": "https://github.com/lucasmarkes/hairline.git",
 }
 PLUGINS = {  # id -> marketplace repository
     "emil@emilkowalski": "emilkowalski/skills",
     "impeccable@impeccable": "pbakaus/impeccable",
 }
-STAGES = ("1. 기획            ui-ux-pro-max\n"
-          "2. 초기 구현       taste-skill\n"
-          "3. 디테일 및 모션  emil:emil-design-eng\n"
+MCP_21ST = "https://21st.dev/api/mcp"
+STAGES = ("1. 기획            ui-ux-pro-max, 21st (참고 화면·컴포넌트 검색)\n"
+          "2. 초기 구현       taste-skill / hallmark / astryx 중 하나\n"
+          "3. 디테일 및 모션  emil:emil-design-eng, hairline-create / hairline-adopt (선화)\n"
           "4. 검수 및 보정    impeccable:impeccable / unslop")
 
 
@@ -69,6 +75,19 @@ def ignored(root, rel):
     return run("git", "check-ignore", "-q", rel, cwd=root).returncode == 0
 
 
+def tool_warnings(root):
+    """Things the linked skills call that activation itself does not install."""
+    out = []
+    conf = load(Path.home() / ".claude.json")
+    scopes = [conf, conf.get("projects", {}).get(str(root), {}), load(root / ".mcp.json")]
+    if not any("21st" in (s.get("mcpServers") or {}) for s in scopes):
+        out.append("21st MCP 미등록. 이 프로젝트에만 등록하려면 프로젝트 폴더에서: "
+                   f"claude mcp add --transport http --scope local 21st {MCP_21ST}")
+    if not shutil.which("astryx"):
+        out.append("astryx CLI 없음. astryx 스킬을 쓰려면: npm i -g @astryxdesign/cli")
+    return out
+
+
 def preflight():
     if not shutil.which("axt"):
         fail("axt 명령을 찾을 수 없음")
@@ -76,8 +95,12 @@ def preflight():
     listed = {l.split()[0] for l in run("axt", "vault", "list").stdout.splitlines()
               if len(l.split()) > 1 and l.split()[1] == "skill"}
     installed = load(Path.home() / ".claude/plugins/installed_plugins.json").get("plugins", {})
-    problems = [f"볼트에 없음: {n}\n    git -C {vault} clone {url}"
-                for n, url in SKILLS.items() if n not in listed]
+    missing = {}  # one clone can provide several skills
+    for name, source in SKILLS.items():
+        if name not in listed:
+            missing.setdefault(source, []).append(name)
+    problems = [f"볼트에 없음: {', '.join(names)}\n    git -C {vault} clone {source}"
+                for source, names in missing.items()]
     problems += [f"플러그인 미설치: {p}\n    claude plugin marketplace add {repo} && claude plugin install {p}"
                  f" && claude plugin disable --scope user {p}"
                  for p, repo in PLUGINS.items() if p not in installed]
@@ -132,7 +155,10 @@ def main():
         fail("홈 폴더에는 적용할 수 없음 (전역 설정과 같은 위치)")
 
     if args.check:
-        sys.exit(0 if report(root, worktree) else 1)
+        ok = report(root, worktree)
+        for w in tool_warnings(root):
+            print(f"! {w}")
+        sys.exit(0 if ok else 1)
 
     preflight()
     for base in filter(None, (root, worktree)):  # reject broken JSON before any write
@@ -165,6 +191,8 @@ def main():
         if exposed:
             warnings.append("git에서 제외되지 않은 파일 (링크는 이 장비의 절대 경로이므로 커밋 주의): "
                             + ", ".join(exposed))
+
+    warnings += tool_warnings(root)
 
     ok = report(root, worktree)
     for w in warnings:
