@@ -1,7 +1,7 @@
 ---
 name: ui-design-flow
-description: Activate the four-stage UI design skill set for the current project only - plan (ui-ux-pro-max, 21st), first build (taste-skill, hallmark or astryx), detail and motion (emil-design-eng, hairline), review and correction (impeccable / unslop). Links the vault skills, enables the plugins at project scope and registers the 21st MCP server for the project, leaving global settings off. Use when the user asks to turn on, set up or check these design skills in a project. Triggers - "디자인 스킬 활성화", "디자인 스킬 켜줘", "UI 스킬 세팅", "디자인 플로우 활성화", "디자인 스킬 상태 확인", "activate design skills", "set up the design flow", "/ui-design-flow".
-version: 1.2.0
+description: Activate the four-stage UI design skill set for the current project only - plan (ui-ux-pro-max, 21st), first build (taste-skill, hallmark or astryx), detail and motion (emil-design-eng, hairline), review and correction (impeccable / unslop). Links the vault skills, enables the plugins at project scope and registers the 21st MCP server for the project, leaving global settings off. Use when the user asks to turn on, set up or check these design skills in a project, or asks in what order to use them. Triggers - "디자인 스킬 활성화", "디자인 스킬 켜줘", "UI 스킬 세팅", "디자인 플로우 활성화", "디자인 스킬 상태 확인", "디자인 스킬 사용 순서", "activate design skills", "set up the design flow", "/ui-design-flow".
+version: 1.3.0
 ---
 
 # ui-design-flow
@@ -45,7 +45,9 @@ The script uses `axt`, is safe to run again, and reads the result back before re
 
 1. Relay the script's result, including every `!` warning.
 2. Tell the user to restart the Claude Code session; plugins load only at session start.
-3. Give the stage order from the table. Every skill here also triggers on general UI requests, so name the skill for the stage when starting it.
+3. Read [references/workflow.md](references/workflow.md) and give the matching flow in short form, in the user's language: "New project" or "Improving an existing design". If it is unclear which applies, give the short version of both. Every skill here also triggers on general UI requests, so tell the user to name the skill for each step.
+
+When the user only asks how, when or in what order to use these skills, answer from the same file without running the script.
 
 Activation is the whole job. Do not start designing, edit the project's CLAUDE.md or `.gitignore`, or commit anything unless the user asks.
 
